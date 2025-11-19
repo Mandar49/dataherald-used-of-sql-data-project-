@@ -30,6 +30,7 @@ from dataherald.api.types.responses import (
 from dataherald.config import Settings
 from dataherald.db_scanner.models.types import QueryHistory
 from dataherald.sql_database.models.types import DatabaseConnection
+from dataherald.services.intelligence import IntelligenceService
 from dataherald.types import (
     CancelFineTuningRequest,
     DatabaseConnectionRequest,
@@ -42,6 +43,11 @@ from dataherald.types import (
     TableDescriptionRequest,
     UpdateInstruction,
 )
+
+
+class IntelligenceQueryRequest(BaseModel):
+    question: str
+    db_connection_id: str
 
 
 def use_route_names_as_operation_ids(app: _FastAPI) -> None:
@@ -351,11 +357,28 @@ class FastAPI(dataherald.server.Server):
             "/api/v1/heartbeat", self.heartbeat, methods=["GET"], tags=["System"]
         )
 
+        self.router.add_api_route(
+            "/api/v2/intelligence-query",
+            self.intelligence_query,
+            methods=["POST"],
+            tags=["Intelligence"],
+        )
+
         self._app.include_router(self.router)
         use_route_names_as_operation_ids(self._app)
 
     def app(self) -> fastapi.FastAPI:
         return self._app
+
+    def intelligence_query(self, request: IntelligenceQueryRequest) -> dict:
+        """Creates a new intelligence query"""
+        # Assuming self._api is an object that has system and storage,
+        # or has methods to retrieve them.
+        # This part might need adjustment based on the actual implementation of the API class.
+        intelligence_service = IntelligenceService(self._api.system, self._api.storage)
+        return intelligence_service.answer(
+            {"text": request.question, "db_connection_id": request.db_connection_id}
+        )
 
     def scan_db(
         self, scanner_request: ScannerRequest, background_tasks: BackgroundTasks
